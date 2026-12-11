@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { caseStudyController, postController, categoryController } from '@vns-core/core';
+import { caseStudyController, postController, categoryController, authorController } from '@vns-core/core';
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://onelinkmarketing.com';
 
@@ -29,10 +29,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Case studies, posts and category filters are served FLAT at /<slug>.
-  const [csRes, postRes, catRes] = await Promise.allSettled([
+  const [csRes, postRes, catRes, authorRes] = await Promise.allSettled([
     caseStudyController.getAll(),
     postController.getAll(),
     categoryController.getAll(),
+    authorController.getAll(),
   ]);
 
   const caseStudyPages: MetadataRoute.Sitemap =
@@ -65,12 +66,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           }))
       : [];
 
+  const authorPages: MetadataRoute.Sitemap =
+    authorRes.status === 'fulfilled'
+      ? (authorRes.value.data ?? [])
+          .filter((a) => a.slug)
+          .map((a) => ({
+            url: `${BASE_URL}/author/${a.slug}`,
+            ...(a.updatedAt && { lastModified: new Date(a.updatedAt) }),
+            changeFrequency: 'monthly' as const,
+            priority: 0.4,
+          }))
+      : [];
+
   return [
     ...staticPages,
     ...servicePages,
     ...caseStudyPages,
     ...postPages,
     ...categoryPages,
+    ...authorPages,
   ];
 }
 

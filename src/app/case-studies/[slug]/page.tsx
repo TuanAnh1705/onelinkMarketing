@@ -4,6 +4,7 @@ import {
   caseStudyController,
   postController,
   categoryController,
+  articleCtaController,
 } from "@vns-core/core"
 import { buildMetadata } from "@vns-core/core/seo/metadata"
 import { rewriteContentMedia } from "@vns-core/core/api/media-url"
@@ -16,6 +17,7 @@ import CaseStudyDetail from "./components/case-study-detail"
 import PostDetail from "./components/post-detail"
 import { ReplyForm } from "./components/leaveAReply"
 import { RelatedPosts } from "./components/related"
+import { prepareArticle, splitArticleBlocks } from "@/lib/article"
 
 type Resolved =
   | { kind: "case-study"; cs: CaseStudyData }
@@ -88,8 +90,14 @@ export default async function Page({
     )
   }
 
-  // Post — pull related posts (exclude current) for the bottom section.
-  const listRes = await postController.getAll().catch(() => null)
+  // Post — body → TOC ids + blocks split at the CTA markers; boxes + related in parallel.
+  const contentHtml = rewriteContentMedia(entry.post.content ?? "")
+  const { toc, html } = prepareArticle(contentHtml)
+  const { blocks, ctaSlugs } = splitArticleBlocks(html)
+  const [listRes, ctas] = await Promise.all([
+    postController.getAll().catch(() => null),
+    articleCtaController.getBySlugs(ctaSlugs).catch(() => ({})),
+  ])
   const related = (listRes?.data ?? [])
     .filter((p) => p.slug !== entry.post.slug)
     .slice(0, 3)
@@ -97,16 +105,17 @@ export default async function Page({
   const jsonld = entry.post.seoSchemaJsonld
 
   return (
-    <div className="overflow-x-hidden">
+    // overflow-x-clip (not hidden) so the sticky TOC rail keeps working.
+    <div className="overflow-x-clip">
       {jsonld && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonld) }}
         />
       )}
-      <PostDetail data={entry.post} contentHtml={rewriteContentMedia(entry.post.content ?? "")} />
-      <ReplyForm />
+      <PostDetail data={entry.post} contentHtml={contentHtml} toc={toc} blocks={blocks} ctas={ctas} />
       <RelatedPosts posts={related} />
+      <ReplyForm />
     </div>
   )
 }

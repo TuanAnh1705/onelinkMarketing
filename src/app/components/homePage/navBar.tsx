@@ -153,7 +153,9 @@ export default function Navbar({ data }: { data?: NavbarData | null }) {
   const contactEmail = data?.contactEmail || "neil@onelinkmarketing.com"
   const isAll = (link: NavItem) => link.href === "/service" || link.label.trim() === "All Services"
   const pathname = usePathname()
-  const isHome   = pathname === "/"
+  // ISR re-renders of "/" in production run with pathname "/index"; without this the
+  // cached home HTML ships the white non-home navbar, which hydration does not repaint.
+  const isHome   = pathname === "/" || pathname === "/index"
 
   const [isScrolled,          setIsScrolled]          = useState(false)
   const [menuOpen,            setMenuOpen]            = useState(false)

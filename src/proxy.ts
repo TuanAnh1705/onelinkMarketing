@@ -83,6 +83,11 @@ export function proxy(request: NextRequest): NextResponse {
     return stripHeaders(NextResponse.next());
   }
 
+  // 3b. Author profile pages: /author/<slug> render from app/author/[slug].
+  if (segments.length === 2 && segments[0] === 'author') {
+    return stripHeaders(NextResponse.next());
+  }
+
   // 4. Flat service slug → internal rewrite to the real page, keeping the flat url.
   if (segments.length === 1 && SERVICE_SLUGS.has(segments[0])) {
     const dest = new URL(`/service/${segments[0]}`, request.url);
